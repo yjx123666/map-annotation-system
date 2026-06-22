@@ -1,0 +1,252 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import {
+  layers,
+  activeLayerId,
+  addLayer,
+  deleteLayer,
+  toggleLayerVisibility,
+} from '@/stores/annotationStore'
+
+const newLayerName = ref('')
+const showInput = ref(false)
+
+function handleAddLayer() {
+  const name = newLayerName.value.trim()
+  if (!name) return
+  const layer = addLayer(name)
+  activeLayerId.value = layer.id
+  newLayerName.value = ''
+  showInput.value = false
+}
+
+function handleDelete(id: string) {
+  if (confirm('删除图层将同时删除其所有标注，确定？')) {
+    deleteLayer(id)
+  }
+}
+</script>
+
+<template>
+  <div class="layer-panel">
+    <div class="layer-header">
+      <h4>图层管理</h4>
+      <button class="add-btn" @click="showInput = !showInput" title="添加图层">＋</button>
+    </div>
+
+    <!-- 新建图层输入 -->
+    <div v-if="showInput" class="new-layer">
+      <input
+        v-model="newLayerName"
+        class="input"
+        placeholder="图层名称"
+        @keyup.enter="handleAddLayer"
+      />
+      <button class="confirm-btn" @click="handleAddLayer">确定</button>
+    </div>
+
+    <!-- 图层列表 -->
+    <div class="layer-list">
+      <div
+        v-for="layer in Array.from(layers.values())"
+        :key="layer.id"
+        :class="['layer-item', { active: activeLayerId === layer.id }]"
+        @click="activeLayerId = layer.id"
+      >
+        <button
+          class="visibility-btn"
+          :title="layer.visible ? '隐藏' : '显示'"
+          @click.stop="toggleLayerVisibility(layer.id)"
+        >
+          {{ layer.visible ? '👁' : '👁‍🗨' }}
+        </button>
+        <span class="layer-color" :style="{ background: layer.color }" />
+        <span class="layer-name">{{ layer.name }}</span>
+        <span class="layer-count">{{ layer.annotations.length }}</span>
+        <button
+          v-if="layer.id !== 'default'"
+          class="delete-btn"
+          @click.stop="handleDelete(layer.id)"
+          title="删除图层"
+        >
+          🗑
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.layer-panel {
+  position: absolute;
+  bottom: 40px;
+  left: 10px;
+  width: 240px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 10px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+  z-index: 1000;
+  overflow: hidden;
+}
+
+.layer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid #eee;
+}
+
+.layer-header h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.add-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: #1a73e8;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.add-btn:hover {
+  background: #e8f0fe;
+}
+
+.new-layer {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #eee;
+}
+
+.new-layer .input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+.confirm-btn {
+  padding: 6px 12px;
+  background: #1a73e8;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.layer-list {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.layer-item:hover {
+  background: #f5f5f5;
+}
+
+.layer-item.active {
+  background: #e8f0fe;
+}
+
+.visibility-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+}
+
+.layer-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.layer-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-count {
+  font-size: 11px;
+  color: #999;
+  background: #f0f0f0;
+  padding: 2px 6px;
+  border-radius: 10px;
+}
+
+.delete-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+  opacity: 0.5;
+}
+
+.delete-btn:hover {
+  opacity: 1;
+}
+
+/* 深色模式 */
+:global([data-theme='dark']) .layer-panel {
+  background: rgba(30, 30, 30, 0.95);
+}
+
+:global([data-theme='dark']) .layer-header {
+  border-bottom-color: #333;
+}
+
+:global([data-theme='dark']) .layer-header h4 {
+  color: #eee;
+}
+
+:global([data-theme='dark']) .new-layer {
+  border-bottom-color: #333;
+}
+
+:global([data-theme='dark']) .new-layer .input {
+  background: #2a2a2a;
+  border-color: #444;
+  color: #eee;
+}
+
+:global([data-theme='dark']) .layer-item:hover {
+  background: #2a2a2a;
+}
+
+:global([data-theme='dark']) .layer-item.active {
+  background: #1a2744;
+}
+
+:global([data-theme='dark']) .layer-name {
+  color: #ddd;
+}
+
+:global([data-theme='dark']) .layer-count {
+  background: #333;
+  color: #aaa;
+}
+</style>
