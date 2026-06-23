@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .core.config import settings
 from .core.database import engine, Base
 from .api.annotations import router as annotations_router
+from .api.layers import router as layers_router
 
 # 创建数据库表
 Base.metadata.create_all(bind=engine)
@@ -29,6 +30,7 @@ app.add_middleware(
 
 # 注册路由
 app.include_router(annotations_router)
+app.include_router(layers_router)
 
 
 @app.get("/")

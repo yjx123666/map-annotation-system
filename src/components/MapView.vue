@@ -13,7 +13,7 @@ import {
   updateAnnotationGeometry,
   selectAnnotation,
   openNewPanel,
-  loadAnnotations,
+  loadData,
 } from '@/stores/annotationStore'
 import type { Annotation, AnnotationType, TileLayerConfig } from '@/types'
 
@@ -268,8 +268,7 @@ function highlightSelected() {
 
 onMounted(async () => {
   initMap()
-  // 从后端加载已有标注
-  await loadAnnotations()
+  await loadData()
 })
 
 onUnmounted(() => {

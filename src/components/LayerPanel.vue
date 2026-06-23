@@ -6,23 +6,27 @@ import {
   addLayer,
   deleteLayer,
   toggleLayerVisibility,
+  setActiveLayer,
 } from '@/stores/annotationStore'
 
 const newLayerName = ref('')
 const showInput = ref(false)
 
-function handleAddLayer() {
+async function handleAddLayer() {
   const name = newLayerName.value.trim()
   if (!name) return
-  const layer = addLayer(name)
-  activeLayerId.value = layer.id
-  newLayerName.value = ''
-  showInput.value = false
+  try {
+    await addLayer(name)
+    newLayerName.value = ''
+    showInput.value = false
+  } catch (err) {
+    alert('创建图层失败: ' + err)
+  }
 }
 
-function handleDelete(id: string) {
+async function handleDelete(id: string) {
   if (confirm('删除图层将同时删除其所有标注，确定？')) {
-    deleteLayer(id)
+    await deleteLayer(id)
   }
 }
 </script>
@@ -34,7 +38,6 @@ function handleDelete(id: string) {
       <button class="add-btn" @click="showInput = !showInput" title="添加图层">＋</button>
     </div>
 
-    <!-- 新建图层输入 -->
     <div v-if="showInput" class="new-layer">
       <input
         v-model="newLayerName"
@@ -45,13 +48,12 @@ function handleDelete(id: string) {
       <button class="confirm-btn" @click="handleAddLayer">确定</button>
     </div>
 
-    <!-- 图层列表 -->
     <div class="layer-list">
       <div
         v-for="layer in Array.from(layers.values())"
         :key="layer.id"
         :class="['layer-item', { active: activeLayerId === layer.id }]"
-        @click="activeLayerId = layer.id"
+        @click="setActiveLayer(layer.id)"
       >
         <button
           class="visibility-btn"
@@ -210,7 +212,6 @@ function handleDelete(id: string) {
   opacity: 1;
 }
 
-/* 深色模式 */
 :global([data-theme='dark']) .layer-panel {
   background: rgba(30, 30, 30, 0.95);
 }
