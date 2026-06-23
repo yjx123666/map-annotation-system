@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch, provide } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
@@ -73,6 +73,9 @@ function initMap() {
   switchTileLayer('gaode')
 
   initGeoman()
+
+  // 提供 map 实例给子组件（MapInfo）
+  provide('map', map)
 
   map.on('click', () => {
     selectAnnotation(null)

@@ -102,4 +102,21 @@ export const annotationApi = {
     const qs = layerId ? `?layerId=${layerId}` : ''
     return request(`${BASE_URL}/export${qs}`)
   },
+
+  /** 搜索标注 */
+  search(q: string, layerId?: string): Promise<{ total: number; items: ApiAnnotation[] }> {
+    const params = new URLSearchParams({ q })
+    if (layerId) params.set('layerId', layerId)
+    return request(`${BASE_URL}/search?${params}`)
+  },
+
+  /** 空间查询：附近标注 */
+  nearby(lat: number, lng: number, radius: number = 1000): Promise<{ total: number; items: ApiAnnotation[] }> {
+    const params = new URLSearchParams({
+      lat: String(lat),
+      lng: String(lng),
+      radius: String(radius),
+    })
+    return request(`${BASE_URL}/spatial/nearby?${params}`)
+  },
 }

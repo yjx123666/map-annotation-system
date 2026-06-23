@@ -3,6 +3,8 @@ import MapView from '@/components/MapView.vue'
 import ToolBar from '@/components/ToolBar.vue'
 import PropertyPanel from '@/components/PropertyPanel.vue'
 import LayerPanel from '@/components/LayerPanel.vue'
+import SearchPanel from '@/components/SearchPanel.vue'
+import MapInfo from '@/components/MapInfo.vue'
 </script>
 
 <template>
@@ -10,8 +12,10 @@ import LayerPanel from '@/components/LayerPanel.vue'
     <ToolBar />
     <div class="main">
       <MapView />
+      <SearchPanel />
       <LayerPanel />
       <PropertyPanel />
+      <MapInfo />
     </div>
   </div>
 </template>
