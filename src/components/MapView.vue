@@ -60,7 +60,13 @@ function initMap() {
     zoomControl: false,
   })
 
-  L.control.zoom({ position: 'bottomright' }).addTo(map)
+  const zoomControl = L.control.zoom({ position: 'bottomright' }).addTo(map)
+  // 设置中文提示
+  const zoomIn = zoomControl.getContainer()?.querySelector('.leaflet-control-zoom-in')
+  const zoomOut = zoomControl.getContainer()?.querySelector('.leaflet-control-zoom-out')
+  if (zoomIn) zoomIn.setAttribute('title', '放大')
+  if (zoomOut) zoomOut.setAttribute('title', '缩小')
+
   L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map)
 
   tileLayerGroup = L.layerGroup().addTo(map)
@@ -85,9 +91,43 @@ function switchTileLayer(id: string) {
   activeTileId.value = id
 }
 
+/** 中文翻译 */
+const zhTranslations = {
+  tooltips: {
+    placeMarker: '点击放置标记',
+    firstVertex: '点击放置第一个顶点',
+    continueLine: '点击继续绘制',
+    finishLine: '点击最后一个点完成',
+    finishPoly: '点击第一个点完成',
+    finishRect: '点击完成矩形',
+    startCircle: '点击设置圆心',
+    finishCircle: '点击完成圆形',
+    placeCircleMarker: '点击放置圆标记',
+  },
+  actions: {
+    finish: '完成',
+    cancel: '取消',
+    removeLastVertex: '删除最后一个点',
+  },
+  buttonTitles: {
+    drawMarkerBtn: '绘制标记',
+    drawPolylineBtn: '绘制线段',
+    drawRectBtn: '绘制矩形',
+    drawPolygonBtn: '绘制多边形',
+    drawCircleBtn: '绘制圆形',
+    drawCircleMarkerBtn: '绘制圆标记',
+    editBtn: '编辑图层',
+    dragBtn: '拖拽图层',
+    cutBtn: '剪切图层',
+    deleteBtn: '删除图层',
+    rotateBtn: '旋转图层',
+  },
+}
+
 /** 初始化 Geoman 绘制工具 */
 function initGeoman() {
-  map.pm.setLang('zh')
+  // 注册并使用自定义中文翻译
+  map.pm.setLang('zh', zhTranslations, { fallback: 'en' })
 
   map.pm.addControls({
     position: 'topleft',
