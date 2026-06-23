@@ -17,6 +17,10 @@ __pycache__/
 *.pyc
 .venv/
 *.db
+data/
+
+# Environment
+.env
 
 # Editor directories and files
 .vscode/*

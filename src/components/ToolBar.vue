@@ -32,7 +32,7 @@ function triggerImport() {
   fileInput.value?.click()
 }
 
-** 导入 GeoJSON */
+/** 导入 GeoJSON */
 async function handleImport(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
