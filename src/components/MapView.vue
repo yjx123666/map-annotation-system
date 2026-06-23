@@ -8,10 +8,12 @@ import {
   annotations,
   layers,
   selectedId,
+  loading,
   addAnnotation,
   updateAnnotationGeometry,
   selectAnnotation,
   openNewPanel,
+  loadAnnotations,
 } from '@/stores/annotationStore'
 import type { Annotation, AnnotationType, TileLayerConfig } from '@/types'
 
@@ -53,25 +55,19 @@ function initMap() {
   if (!mapContainer.value) return
 
   map = L.map(mapContainer.value, {
-    center: [35.8617, 104.1954], // 中国中心
+    center: [35.8617, 104.1954],
     zoom: 5,
     zoomControl: false,
   })
 
-  // 添加缩放控件到右下角
   L.control.zoom({ position: 'bottomright' }).addTo(map)
-
-  // 添加比例尺
   L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map)
 
-  // 初始化底图图层组
   tileLayerGroup = L.layerGroup().addTo(map)
   switchTileLayer('gaode')
 
-  // 初始化 geoman 绘制工具
   initGeoman()
 
-  // 地图点击取消选中
   map.on('click', () => {
     selectAnnotation(null)
   })
@@ -91,10 +87,8 @@ function switchTileLayer(id: string) {
 
 /** 初始化 Geoman 绘制工具 */
 function initGeoman() {
-  // 配置中文
   map.pm.setLang('zh')
 
-  // 添加绘制工具栏
   map.pm.addControls({
     position: 'topleft',
     drawMarker: true,
@@ -110,29 +104,30 @@ function initGeoman() {
     rotateMode: false,
   })
 
-  // 监听绘制完成事件
-  map.on('pm:create', (e: any) => {
+  // 绘制完成 → 调用 API 创建标注
+  map.on('pm:create', async (e: any) => {
     const layer = e.layer
     const type = mapDrawTypeToAnnotationType(e.shape)
     const geo = layer.toGeoJSON().geometry
 
-    // 添加到数据层
-    const ann = addAnnotation(geo, type)
-    leafletLayers.set(ann.id, layer)
+    try {
+      const ann = await addAnnotation(geo, type)
+      leafletLayers.set(ann.id, layer)
 
-    // 绑定点击选中
-    layer.on('click', (ev: L.LeafletEvent) => {
-      L.DomEvent.stopPropagation(ev)
-      selectAnnotation(ann.id)
-    })
+      layer.on('click', (ev: L.LeafletEvent) => {
+        L.DomEvent.stopPropagation(ev)
+        selectAnnotation(ann.id)
+      })
 
-    // 打开编辑面板
-    openNewPanel(ann)
+      openNewPanel(ann)
+    } catch (err) {
+      console.error('创建标注失败:', err)
+      map.removeLayer(layer)
+    }
   })
 
-  // 监听编辑结束事件
+  // 编辑结束 → 更新几何
   map.on('pm:update', (e: any) => {
-    // 找到对应的标注 ID
     for (const [id, layer] of leafletLayers.entries()) {
       if (layer === e.layer) {
         const geo = (e.layer as any).toGeoJSON().geometry
@@ -142,19 +137,17 @@ function initGeoman() {
     }
   })
 
-  // 监听删除事件
+  // 删除
   map.on('pm:remove', (e: any) => {
     for (const [id, layer] of leafletLayers.entries()) {
       if (layer === e.layer) {
         leafletLayers.delete(id)
-        // 实际删除在 annotationStore 中处理，这里只移除图层引用
         break
       }
     }
   })
 }
 
-/** Geoman shape → AnnotationType */
 function mapDrawTypeToAnnotationType(shape: string): AnnotationType {
   const map: Record<string, AnnotationType> = {
     Marker: 'marker',
@@ -167,7 +160,6 @@ function mapDrawTypeToAnnotationType(shape: string): AnnotationType {
   return map[shape] || 'marker'
 }
 
-/** 根据 Annotation 数据创建 Leaflet 图层 */
 function createLeafletLayer(ann: Annotation): L.Layer {
   const geoJsonFeature: GeoJSON.Feature = {
     type: 'Feature',
@@ -175,7 +167,7 @@ function createLeafletLayer(ann: Annotation): L.Layer {
     properties: {},
   }
 
-  const layer = L.geoJSON(geoJsonFeature, {
+  return L.geoJSON(geoJsonFeature, {
     style: {
       color: ann.style.color,
       weight: ann.style.weight,
@@ -183,17 +175,13 @@ function createLeafletLayer(ann: Annotation): L.Layer {
       fillColor: ann.style.fillColor,
       fillOpacity: ann.style.fillOpacity,
     },
-    pointToLayer: (_feature, latlng) => {
-      return L.marker(latlng)
-    },
+    pointToLayer: (_feature, latlng) => L.marker(latlng),
   })
-
-  return layer
 }
 
 /** 同步标注数据到地图 */
 function syncAnnotationsToMap() {
-  // 移除不再存在的图层
+  // 移除不存在的
   for (const [id, layer] of leafletLayers.entries()) {
     if (!annotations.has(id)) {
       map.removeLayer(layer)
@@ -201,13 +189,12 @@ function syncAnnotationsToMap() {
     }
   }
 
-  // 添加/更新图层
+  // 添加/更新
   annotations.forEach((ann, id) => {
     const mapLayer = layers.get(ann.layerId)
     const visible = mapLayer?.visible ?? true
 
     if (leafletLayers.has(id)) {
-      // 已存在，更新可见性
       const layer = leafletLayers.get(id)!
       if (visible && !map.hasLayer(layer)) {
         map.addLayer(layer)
@@ -215,13 +202,10 @@ function syncAnnotationsToMap() {
         map.removeLayer(layer)
       }
     } else {
-      // 新增
       const layer = createLeafletLayer(ann)
       leafletLayers.set(id, layer)
-      if (visible) {
-        layer.addTo(map)
-      }
-      // 绑定点击
+      if (visible) layer.addTo(map)
+
       layer.on('click', (ev: L.LeafletEvent) => {
         L.DomEvent.stopPropagation(ev)
         selectAnnotation(id)
@@ -230,7 +214,6 @@ function syncAnnotationsToMap() {
   })
 }
 
-/** 高亮选中的标注 */
 function highlightSelected() {
   for (const [id, layer] of leafletLayers.entries()) {
     if (layer instanceof L.GeoJSON) {
@@ -243,16 +226,16 @@ function highlightSelected() {
   }
 }
 
-// ── 生命周期 ──
-onMounted(() => {
+onMounted(async () => {
   initMap()
+  // 从后端加载已有标注
+  await loadAnnotations()
 })
 
 onUnmounted(() => {
   map?.remove()
 })
 
-// ── 监听数据变化 ──
 watch(
   () => [annotations.size, layers],
   () => syncAnnotationsToMap(),
@@ -264,7 +247,11 @@ watch(selectedId, () => highlightSelected())
 
 <template>
   <div class="map-container" ref="mapContainer">
-    <!-- 底图切换按钮组 -->
+    <!-- 加载提示 -->
+    <div v-if="loading" class="loading-overlay">
+      <span>加载中...</span>
+    </div>
+
     <div class="tile-switcher">
       <button
         v-for="tile in tileLayers"
@@ -283,6 +270,20 @@ watch(selectedId, () => highlightSelected())
   width: 100%;
   height: 100%;
   position: relative;
+}
+
+.loading-overlay {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #1a73e8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
 
 .tile-switcher {
@@ -319,7 +320,6 @@ watch(selectedId, () => highlightSelected())
   color: #fff;
 }
 
-/* 深色模式 */
 :global([data-theme='dark']) .tile-switcher {
   background: rgba(30, 30, 30, 0.92);
 }

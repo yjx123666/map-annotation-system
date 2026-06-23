@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { toGeoJSON, annotations } from '@/stores/annotationStore'
+import { annotations } from '@/stores/annotationStore'
+import { annotationApi } from '@/api/annotations'
 
 /** 导出 GeoJSON */
-function exportGeoJSON() {
-  const data = toGeoJSON()
-  if (data.features.length === 0) {
+async function exportGeoJSON() {
+  if (annotations.size === 0) {
     alert('没有标注数据可导出')
     return
   }
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `annotations-${new Date().toISOString().slice(0, 10)}.geojson`
-  a.click()
-  URL.revokeObjectURL(url)
+  try {
+    const data = await annotationApi.export()
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `annotations-${new Date().toISOString().slice(0, 10)}.geojson`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (err) {
+    alert('导出失败: ' + err)
+  }
 }
 </script>
 
@@ -84,7 +89,6 @@ function exportGeoJSON() {
   background: #1557b0;
 }
 
-/* 深色模式 */
 :global([data-theme='dark']) .toolbar {
   background: #1a1a1a;
   border-bottom-color: #333;
@@ -96,13 +100,5 @@ function exportGeoJSON() {
 
 :global([data-theme='dark']) .count {
   color: #888;
-}
-
-:global([data-theme='dark']) .tool-btn {
-  background: #1a73e8;
-}
-
-:global([data-theme='dark']) .tool-btn:hover {
-  background: #4da6ff;
 }
 </style>
